@@ -1,0 +1,23 @@
+{
+  "run_id": "20261209211934",
+  "passed": true,
+  "checks": {
+    "ratings_non_vide": true,
+    "ratings_sans_valeur_manquante": true,
+    "ratings_sans_doublon": true,
+    "ratings_dans_0.5_5": true,
+    "movies_sans_valeur_manquante": true,
+    "movies_sans_doublon": true,
+    "rmse_<=_1.0": true
+  },
+  "stats": {
+    "n_ratings": 100836,
+    "n_nulls": 0,
+    "n_duplicates": 0,
+    "n_out_of_range": 0,
+    "n_orphan_movies": 0,
+    "passed": 1
+  },
+  "rmse": 0.9131054062598822,
+  "warnings": []
+}
