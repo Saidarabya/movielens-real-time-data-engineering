@@ -17,7 +17,7 @@ x-airflow-common: &airflow-common
     SILVER_SOURCE: ${SILVER_SOURCE:-csv}
     SPARK_MASTER: ${SPARK_MASTER:-local[2]}
     LAKE_DIR: /opt/airflow/lakehouse
-    DATA_DIR: /opt/airflow/data/ml-latest-small
+    DATA_DIR: /opt/airflow/data
     REPORT_DIR: /opt/airflow/reports
     SPARK_JOBS_DIR: /opt/airflow/spark
     MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
@@ -26,7 +26,7 @@ x-airflow-common: &airflow-common
   volumes:
     - ./airflow/dags:/opt/airflow/dags
     - ./spark:/opt/airflow/spark
-    - ./data:/opt/airflow/data
+    - ../data:/opt/airflow/data
     - ./lakehouse:/opt/airflow/lakehouse
     - ./reports:/opt/airflow/reports
     - ivy_cache:/home/airflow/.ivy2
