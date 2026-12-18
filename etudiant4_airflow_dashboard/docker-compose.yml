@@ -1,0 +1,116 @@
+# Orchestration + restitution (Etudiant 4) : postgres, airflow (init / webserver / scheduler), dashboard.
+#
+#   cd etudiant4_airflow_dashboard
+#   copy .env.example .env          (cp sous Linux/macOS)
+#   docker compose up --build -d
+#
+# Airflow : http://localhost:8088 (admin / admin)      Dashboard : http://localhost:8501
+# Ports choisis pour ne pas entrer en conflit avec docker/docker-compose.yml (Spark UI sur 8080 et 8081).
+# Les dossiers ../lakehouse et ../reports sont partages entre Airflow (ecriture) et le dashboard (lecture).
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile.airflow
+  image: movielens-airflow:latest
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    # Les DAG demarrent actifs : le pipeline se lance seul au premier "up", sans clic dans l'interface
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__WEBSERVER__SECRET_KEY: movielens-dev-secret
+    # --- Parametres lus par spark/common.py (Etudiante 2), les DAG et le job d'export ---
+    STORAGE_MODE: ${STORAGE_MODE:-local}
+    SILVER_SOURCE: ${SILVER_SOURCE:-csv}
+    SPARK_MASTER: ${SPARK_MASTER:-local[2]}
+    RMSE_MAX: ${RMSE_MAX:-1.0}
+    LAKE_DIR: /opt/airflow/lakehouse
+    DATA_DIR: /opt/airflow/data
+    REPORT_DIR: /opt/airflow/reports
+    SPARK_JOBS_DIR: /opt/airflow/spark
+    EXPORT_JOBS_DIR: /opt/airflow/spark_export
+    EXPORT_DIR: /opt/airflow/lakehouse/serving/dashboard
+    MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+    MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+    MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - ../etudiante2_hudi_airflow/spark:/opt/airflow/spark       # jobs 01 a 08 (Hudi, ALS, qualite)
+    - ./spark:/opt/airflow/spark_export                         # job 09 + serving.py (export dashboard)
+    - ../data:/opt/airflow/data:ro
+    - ../lakehouse:/opt/airflow/lakehouse
+    - ../reports:/opt/airflow/reports
+    - ivy_cache:/home/airflow/.ivy2
+  user: "${AIRFLOW_UID:-50000}:0"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
+  airflow-init:
+    <<: *airflow-common
+    command: >
+      bash -c "airflow db migrate &&
+      airflow users create --username admin --password admin
+      --firstname Admin --lastname MovieLens --role Admin --email admin@movielens.local || true"
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8088:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  dashboard:
+    build: ./dashboard
+    image: movielens-dashboard:latest
+    ports:
+      - "8501:8501"
+    environment:
+      EXPORT_DIR: /data/lakehouse/serving/dashboard
+      REPORT_DIR: /data/reports
+      RMSE_MAX: ${RMSE_MAX:-1.0}
+    volumes:
+      - ../lakehouse:/data/lakehouse:ro
+      - ../reports:/data/reports:ro
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  ivy_cache:

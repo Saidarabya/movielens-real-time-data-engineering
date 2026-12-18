@@ -54,9 +54,10 @@ ADIA-06/
 │   ├── spark_analysis.py
 │   └── spark_streaming.py
 │
-├── lakehouse/
+├── etudiant4_airflow_dashboard/   # Airflow (DAG) + dashboard Streamlit + docker-compose
 │
-├── scripts/
+├── lakehouse/                     # tables Hudi et export dashboard (généré)
+├── reports/                       # rapports qualité, alertes (généré)
 │
 └── README.md
 ```
@@ -126,3 +127,9 @@ Open the following addresses in your browser:
 - Spark Worker UI: http://localhost:8081
 
 The Spark application processes incoming Kafka
+
+
+## 7. Orchestration et tableau de bord (Étudiant 4)
+
+Voir [`etudiant4_airflow_dashboard/README.md`](etudiant4_airflow_dashboard/README.md) : DAG Airflow quotidien
+(Silver → ALS → Gold → qualité → export), dashboard Streamlit (http://localhost:8501) et `docker compose up --build -d`.

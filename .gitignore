@@ -26,3 +26,9 @@ temp/
 spark-warehouse/
 metastore_db/
 artifacts/
+
+# Sorties du pipeline (generees par Airflow / les scripts : ne pas versionner)
+lakehouse/*
+!lakehouse/.gitkeep
+reports/*
+!reports/.gitkeep
